@@ -134,42 +134,6 @@ export default defineConfig(({ mode }) => {
   return {
     base: '/',
     plugins: [react(), datosDevPlugin(env)],
-    build: {
-      // Divide el bundle: vendor pesado en chunks apartes que se cachean solos
-      rollupOptions: {
-        output: {
-          manualChunks(id) {
-            if (!id.includes('node_modules')) return undefined;
-            if (id.includes('react-dom') || id.includes('/react/') || id.includes('scheduler')) {
-              return 'vendor-react';
-            }
-            // MUI y sus deps de runtime (lodash-es, popper, stylis, transitions...)
-            if (
-              id.includes('@mui') || id.includes('@emotion') ||
-              id.includes('/lodash-es/') || id.includes('/@popperjs/') ||
-              id.includes('/stylis/') || id.includes('/react-transition-group/') ||
-              id.includes('/hoist-non-react-statics/') || id.includes('/dom-helpers/') ||
-              id.includes('/@floating-ui/')
-            ) return 'vendor-mui';
-            if (id.includes('chart.js') || id.includes('react-chartjs')) return 'vendor-chart';
-            // xlsx y sus deps (cfb) en el mismo chunk
-            if (id.includes('xlsx') || /[\\\\/]cfb[\\\\/]/.test(id)) return 'vendor-xlsx';
-            // react-pdf y sus deps (pako, browserify-zlib, fflate)
-            if (
-              id.includes('react-pdf') || id.includes('pdfjs') || id.includes('pdfkit') ||
-              id.includes('yoga-layout') || id.includes('brotli') ||
-              id.includes('restructure') || id.includes('jay-peg') ||
-              id.includes('linebreak') || id.includes('unicode-trie') ||
-              id.includes('hyphen') || id.includes('media-engine') ||
-              /[\\\\/]pako[\\\\/]/.test(id) || id.includes('browserify-zlib') ||
-              /[\\\\/]fflate[\\\\/]/.test(id)
-            ) return 'vendor-pdf';
-            if (id.includes('@supabase')) return 'vendor-supabase';
-            return 'vendor';
-          }
-        }
-      }
-    },
     resolve: {
       alias: [
         {
