@@ -1,225 +1,96 @@
 import { Helmet } from 'react-helmet-async';
-import { useFormik } from 'formik';
-import * as Yup from 'yup';
 import {
   Avatar,
   Box,
-  Button,
   Card,
+  Chip,
   Container,
-  FormHelperText,
-  MenuItem,
+  Divider,
+  List,
+  ListItem,
+  ListItemText,
   Stack,
-  TextField,
-  Typography,
-  Unstable_Grid2 as Grid
+  Typography
 } from '@mui/material';
+import { useAuth } from 'src/contexts/auth-context';
 
-const companySizeOptions = ['1-10', '11-30', '31-50', '50+'];
+/**
+ * Cuenta: muestra los datos reales de la sesion (correo y rol).
+ * Es una pagina de solo lectura; el alta/baja de usuarios se hace
+ * directamente en Supabase.
+ */
+const SettingsPage = () => {
+  const { user, role } = useAuth();
 
-const initialValues = {
-  companyName: 'ACME Corp LLC.',
-  companySize: '1-10',
-  email: 'chen.simmons@acmecorp.com',
-  name: 'Chen Simmons',
-  jobTitle: 'Operation',
-  submit: null
-};
-
-const validationSchema = Yup.object({
-  companyName: Yup
-    .string()
-    .max(255)
-    .required('Company name is required'),
-  companySize: Yup
-    .string()
-    .max(255)
-    .oneOf(companySizeOptions)
-    .required('Company size is required'),
-  email: Yup
-    .string()
-    .email('Must be a valid email')
-    .max(255)
-    .required('Email is required'),
-  name: Yup
-    .string()
-    .max(255)
-    .required('Name is required'),
-  jobTitle: Yup
-    .string()
-    .max(255)
-    .required('Job title is required')
-});
-
-const Page = () => {
-  const formik = useFormik({
-    initialValues,
-    validationSchema,
-    onSubmit: async (values, helpers) => {
-      helpers.setStatus({ success: true });
-      helpers.setSubmitting(false);
-    }
-  });
+  const correo = user?.email || '—';
+  const nombre =
+    user?.user_metadata?.full_name ||
+    user?.user_metadata?.name ||
+    correo.split('@')[0] ||
+    'Usuario';
+  const iniciales = nombre
+    .split(' ')
+    .map((p) => p.charAt(0))
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+  const rolLabel = role === 'admin' ? 'Administrador' : 'Usuario';
 
   return (
     <>
       <Helmet>
-        <title>
-          Settings | Carpatin Free
-        </title>
+        <title>Cuenta | IUSASOL</title>
       </Helmet>
-      <Box
-        sx={{
-          flexGrow: 1,
-          py: 8
-        }}
-      >
-        <Container maxWidth="xl">
+      <Box sx={{ flexGrow: 1, py: 8 }}>
+        <Container maxWidth="md">
           <Stack spacing={3}>
-            <div>
-              <Typography variant="h4">
-                Settings
-              </Typography>
-            </div>
-            <div>
-              <Grid
-                container
-                spacing={3}
-              >
-                <Grid
-                  xs={12}
-                  md={4}
-                >
-                  <Typography variant="h6">
-                    Account
+            <Typography variant="h4">Mi cuenta</Typography>
+
+            <Card sx={{ p: 3 }}>
+              <Stack direction="row" spacing={3} alignItems="center" sx={{ mb: 2 }}>
+                <Avatar sx={{ width: 64, height: 64, bgcolor: 'primary.main' }}>
+                  {iniciales}
+                </Avatar>
+                <Box>
+                  <Typography variant="h6">{nombre}</Typography>
+                  <Typography color="text.secondary" variant="body2">
+                    {correo}
                   </Typography>
-                </Grid>
-                <Grid
-                  xs={12}
-                  md={8}
-                >
-                  <Card sx={{ p: 3 }}>
-                    <form onSubmit={formik.handleSubmit}>
-                      <Stack
-                        alignItems="center"
-                        direction="row"
-                        spacing={2}
-                        sx={{ mb: 3 }}
-                      >
-                        <Avatar
-                          src="/assets/avatars/avatar-chen-simmons.jpg"
-                          sx={{
-                            height: 64,
-                            width: 64
-                          }}
-                        />
-                        <div>
-                          <Button
-                            color="primary"
-                            size="small"
-                            type="button"
-                            variant="outlined"
-                          >
-                            Change
-                          </Button>
-                          <div>
-                            <Typography
-                              color="text.secondary"
-                              variant="caption"
-                            >
-                              Recommended dimensions: 200x200, maximum file size: 5MB
-                            </Typography>
-                          </div>
-                        </div>
-                      </Stack>
-                      <Box sx={{ maxWidth: 420 }}>
-                        <Stack spacing={3}>
-                          <TextField
-                            error={Boolean(formik.touched.name && formik.errors.name)}
-                            fullWidth
-                            helperText={formik.touched.name && formik.errors.name}
-                            label="Full Name"
-                            name="name"
-                            onBlur={formik.handleBlur}
-                            onChange={formik.handleChange}
-                            value={formik.values.name}
-                          />
-                          <TextField
-                            error={Boolean(formik.touched.email && formik.errors.email)}
-                            fullWidth
-                            helperText={formik.touched.email && formik.errors.email}
-                            label="Email address"
-                            name="email"
-                            onBlur={formik.handleBlur}
-                            onChange={formik.handleChange}
-                            type="email"
-                            value={formik.values.email}
-                          />
-                          <TextField
-                            error={Boolean(formik.touched.jobTitle && formik.errors.jobTitle)}
-                            fullWidth
-                            helperText={formik.touched.jobTitle && formik.errors.jobTitle}
-                            label="Job title"
-                            name="jobTitle"
-                            onBlur={formik.handleBlur}
-                            onChange={formik.handleChange}
-                            value={formik.values.jobTitle}
-                          />
-                          <TextField
-                            error={Boolean(formik.touched.companyName && formik.errors.companyName)}
-                            fullWidth
-                            helperText={formik.touched.companyName && formik.errors.companyName}
-                            label="Company name"
-                            name="companyName"
-                            onBlur={formik.handleBlur}
-                            onChange={formik.handleChange}
-                            value={formik.values.companyName}
-                          />
-                          <TextField
-                            error={Boolean(formik.touched.companySize && formik.errors.companySize)}
-                            fullWidth
-                            helperText={formik.touched.companySize && formik.errors.companySize}
-                            label="Company size"
-                            name="companySize"
-                            onBlur={formik.handleBlur}
-                            onChange={formik.handleChange}
-                            select
-                            value={formik.values.companySize}
-                          >
-                            {companySizeOptions.map((companySizeOption) => (
-                              <MenuItem
-                                key={companySizeOption}
-                                value={companySizeOption}
-                              >
-                                {companySizeOption}
-                              </MenuItem>
-                            ))}
-                          </TextField>
-                        </Stack>
-                        {formik.errors.submit && (
-                          <FormHelperText
-                            error
-                            sx={{ mt: 3 }}
-                          >
-                            {formik.errors.submit}
-                          </FormHelperText>
-                        )}
-                        <Box sx={{ mt: 3 }}>
-                          <Button
-                            color="primary"
-                            size="large"
-                            type="submit"
-                            variant="contained"
-                          >
-                            Save settings
-                          </Button>
-                        </Box>
-                      </Box>
-                    </form>
-                  </Card>
-                </Grid>
-              </Grid>
-            </div>
+                </Box>
+                <Chip
+                  label={rolLabel}
+                  color={role === 'admin' ? 'primary' : 'default'}
+                  sx={{ ml: 'auto' }}
+                />
+              </Stack>
+
+              <Divider sx={{ my: 2 }} />
+
+              <List disablePadding>
+                <ListItem disableGutters>
+                  <ListItemText
+                    primary="Rol"
+                    secondary={
+                      role === 'admin'
+                        ? 'Acceso total, incluido el Listado SFV.'
+                        : 'Acceso general; el Listado SFV es solo administradores.'
+                    }
+                  />
+                </ListItem>
+                <ListItem disableGutters>
+                  <ListItemText
+                    primary="Correo electrónico"
+                    secondary={correo}
+                  />
+                </ListItem>
+                <ListItem disableGutters>
+                  <ListItemText
+                    primary="Cambiar contraseña"
+                    secondary="Contacta al administrador del sistema para restablecerla."
+                  />
+                </ListItem>
+              </List>
+            </Card>
           </Stack>
         </Container>
       </Box>
@@ -227,4 +98,4 @@ const Page = () => {
   );
 };
 
-export default Page;
+export default SettingsPage;

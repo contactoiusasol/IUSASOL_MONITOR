@@ -27,7 +27,7 @@ const Page = () => (
   <>
     <Helmet>
       <title>
-        Icons | Carpatin Free
+        Icons | IUSASOL
       </title>
     </Helmet>
     <Box

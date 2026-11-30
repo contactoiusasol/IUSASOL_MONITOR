@@ -11,6 +11,7 @@ import {
   Container,
   FormControl,
   FormHelperText,
+  Link,
   Stack,
   TextField,
   Typography,
@@ -24,6 +25,7 @@ const LoginPage = () => {
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState({});
   const [localError, setLocalError] = useState('');
+  const [info, setInfo] = useState('');
 
   const validateForm = () => {
     const newErrors = {};
@@ -66,7 +68,7 @@ const LoginPage = () => {
   return (
     <>
       <Helmet>
-        <title>Iniciar Sesión | Carpatin Dashboard</title>
+        <title>Iniciar sesión | IUSASOL</title>
       </Helmet>
       <Box
         sx={{
@@ -112,6 +114,11 @@ const LoginPage = () => {
               {localError || authError ? (
                 <Alert severity="error" sx={{ mb: 2 }}>
                   {localError || authError}
+                </Alert>
+              ) : null}
+              {info && !localError ? (
+                <Alert severity="info" sx={{ mb: 2 }} onClose={() => setInfo('')}>
+                  {info}
                 </Alert>
               ) : null}
 
@@ -169,17 +176,28 @@ const LoginPage = () => {
               <Box sx={{ mt: 3, textAlign: 'center' }}>
                 <Typography variant="body2" color="textSecondary">
                   ¿No tienes cuenta?{' '}
-                  <Typography
-                    component="span"
-                    sx={{
-                      color: 'primary.main',
-                      cursor: 'pointer',
-                      fontWeight: 600,
-                    }}
+                  <Link
+                    component="button"
+                    type="button"
+                    underline="hover"
+                    sx={{ color: 'primary.main', fontWeight: 600 }}
                     onClick={() => navigate('/signup')}
                   >
                     Regístrate aquí
-                  </Typography>
+                  </Link>
+                </Typography>
+                <Typography variant="body2" color="textSecondary" sx={{ mt: 1 }}>
+                  <Link
+                    component="button"
+                    type="button"
+                    underline="hover"
+                    sx={{ color: 'text.secondary' }}
+                    onClick={() =>
+                      setInfo('Para restablecer tu contraseña contacta al administrador del sistema.')
+                    }
+                  >
+                    ¿Olvidaste tu contraseña?
+                  </Link>
                 </Typography>
               </Box>
             </CardContent>
@@ -187,7 +205,7 @@ const LoginPage = () => {
 
           <Box sx={{ mt: 2, textAlign: 'center' }}>
             <Typography variant="caption" color="textSecondary">
-              Usa credenciales de prueba para acceder al dashboard
+              Sistema de Monitoreo IUSASOL · Acceso restringido
             </Typography>
           </Box>
         </Container>

@@ -2,11 +2,11 @@ import { Box, Container, Link, Typography } from '@mui/material';
 
 const items = [
   {
-    label: 'About Us',
+    label: 'Acerca de nosotros',
     href: 'https://iusasol.mx/about'
   },
   {
-    label: 'Terms',
+    label: 'Términos de uso',
     href: 'https://iusasol.mx/terms'
   }
 ];

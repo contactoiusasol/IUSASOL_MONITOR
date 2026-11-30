@@ -1,6 +1,5 @@
 import ChartPieIcon from "@heroicons/react/24/solid/ChartPieIcon"
 import DocumentTextIcon from "@heroicons/react/24/solid/DocumentTextIcon"
-import ExclamationTriangleIcon from "@heroicons/react/24/solid/ExclamationTriangleIcon"
 import TableChartIcon from '@mui/icons-material/TableChart';
 import StorageIcon from '@mui/icons-material/Storage';
 import ElectricMeterIcon from '@mui/icons-material/ElectricMeter';
@@ -27,7 +26,7 @@ export const items = [
         <TableChartIcon />
       </SvgIcon>
     ),
-    label: 'Tabla21M'
+    label: 'Tabla 21M'
   },
   {
     href: '/databaseiusasol',
@@ -36,7 +35,7 @@ export const items = [
         <StorageIcon />
       </SvgIcon>
     ),
-    label: 'BD'
+    label: 'Base de datos'
   },
   {
     href: '/medidores',
@@ -54,7 +53,7 @@ export const items = [
         <AvTimer />
       </SvgIcon>
     ),
-    label: '5Minutales'
+    label: '5 Minutales'
   },
   {
     href: '/porteo',
@@ -84,7 +83,7 @@ export const items = [
     label: 'Reportes'
   },
   {
-    href: '/Facturación',
+    href: '/facturacion',
     icon: (
       <SvgIcon>
         <ReceiptIcon />
@@ -93,12 +92,13 @@ export const items = [
     label: 'Facturación'
   },
   {
-    href: '/error',
+    href: '/listadoSFV',
     icon: (
       <SvgIcon>
-        <ExclamationTriangleIcon />
+        <StorageIcon />
       </SvgIcon>
     ),
-    label: 'error'
+    label: 'Listado SFV',
+    adminOnly: true
   }
 ];

@@ -13,7 +13,7 @@ const Page = () => (
   <>
     <Helmet>
       <title>
-        Theme | Carpatin Free
+        Theme | IUSASOL
       </title>
     </Helmet>
     <Box

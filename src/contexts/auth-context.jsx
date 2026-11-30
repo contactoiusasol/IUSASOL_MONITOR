@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { supabase } from 'src/lib/supabase';
 import { obtenerRol } from 'src/lib/roles';
+import { mensajeAuth } from 'src/lib/auth-errors';
 
 const AuthContext = createContext();
 
@@ -93,8 +94,8 @@ export const AuthProvider = ({ children }) => {
       setUser(data.user);
       return { success: true };
     } catch (err) {
-      setError(err.message);
-      return { success: false, error: err.message };
+      setError(mensajeAuth(err.message));
+      return { success: false, error: mensajeAuth(err.message) };
     } finally {
       setIsLoading(false);
     }
@@ -111,8 +112,8 @@ export const AuthProvider = ({ children }) => {
       if (signupError) throw signupError;
       return { success: true, data };
     } catch (err) {
-      setError(err.message);
-      return { success: false, error: err.message };
+      setError(mensajeAuth(err.message));
+      return { success: false, error: mensajeAuth(err.message) };
     } finally {
       setIsLoading(false);
     }
@@ -128,8 +129,8 @@ export const AuthProvider = ({ children }) => {
       setRole(null);
       return { success: true };
     } catch (err) {
-      setError(err.message);
-      return { success: false, error: err.message };
+      setError(mensajeAuth(err.message));
+      return { success: false, error: mensajeAuth(err.message) };
     } finally {
       setIsLoading(false);
     }

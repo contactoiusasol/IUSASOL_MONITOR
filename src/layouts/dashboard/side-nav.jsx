@@ -1,12 +1,17 @@
 import { Link as RouterLink, matchPath, useLocation } from 'react-router-dom';
 import { Drawer, List, ListItem, ListItemIcon, ListItemText } from '@mui/material';
 import { items } from './config';
+import { useAuth } from 'src/contexts/auth-context';
 
 const SIDE_NAV_WIDTH = 73;
 const TOP_NAV_HEIGHT = 64;
 
 export const SideNav = () => {
   const location = useLocation();
+  const { isAdmin } = useAuth();
+
+  // Los items marcados adminOnly solo ven los administradores
+  const visibles = items.filter((item) => !item.adminOnly || isAdmin);
 
   return (
     <Drawer
@@ -26,7 +31,7 @@ export const SideNav = () => {
       }}
     >
       <List sx={{ width: '100%' }}>
-        {items.map((item) => {
+        {visibles.map((item) => {
           const active = matchPath({ path: item.href, end: true }, location.pathname);
 
           return (

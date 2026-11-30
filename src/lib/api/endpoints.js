@@ -16,7 +16,7 @@ export const PERIODICITY_DAILY = 0; // Daily | Weekly | Monthly | Yearly
 
 /** Medidores de clientes (ISOL). company opcional: sin ella usa la default de la API. */
 export const getMeters = (company) =>
-  apiGet('Reports/ISOL/Meters', company ? { company } : {});
+  apiGet('Reports/ISOL/Meters', company ? { company } : {}, { cacheTtl: 5 * 60 * 1000 });
 
 /** Perfiles detallados por medidor (5 min). company opcional. */
 export const getProfilesDetailed = (
@@ -38,7 +38,7 @@ export const getProfilesDetailed = (
 
 /** Contratos activos. company opcional. */
 export const getContracts = (company) =>
-  apiGet('Reports/ISOL/Contracts', company ? { company } : {});
+  apiGet('Reports/ISOL/Contracts', company ? { company } : {}, { cacheTtl: 5 * 60 * 1000 });
 
 /** Detalle de un contrato (medidores). */
 export const getContract = (id) => apiGet('Reports/ISOL/Contract', { id });
@@ -47,13 +47,13 @@ export const getContract = (id) => apiGet('Reports/ISOL/Contract', { id });
 export const getPorteoMeters = (company) =>
   apiGet('Reports/Porteo/Meters', company ? { company } : {});
 
-/** Perfiles de un medidor de granja (21 megas). */
-export const getFarmMeterProfiles = ({ id, date, periodicity = PERIODICITY_DAILY }) =>
-  apiGet('Reports/Farm/Meter/Profiles', { id, date, periodicity });
+/** Perfiles de un medidor de granja (21 megas). opts.fresh fuerza consulta nueva. */
+export const getFarmMeterProfiles = ({ id, date, periodicity = PERIODICITY_DAILY }, opts = {}) =>
+  apiGet('Reports/Farm/Meter/Profiles', { id, date, periodicity }, { cacheTtl: 60 * 1000, ...opts });
 
 /** Fecha y hora del servidor (evita depender de la zona horaria del navegador). */
 export const getServerDate = async () => {
-  const data = await apiGet('Server/date');
+  const data = await apiGet('Server/date', {}, { cacheTtl: 60 * 1000 });
   return (data && data.server && data.server.date) || null;
 };
 

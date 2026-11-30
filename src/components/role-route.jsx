@@ -1,5 +1,7 @@
+import { useEffect, useRef } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from 'src/contexts/auth-context';
+import { useNotify } from './notify';
 import { AuthLoading } from './auth-loading';
 
 /**
@@ -11,6 +13,16 @@ import { AuthLoading } from './auth-loading';
  */
 export const RoleRoute = ({ children }) => {
   const { isAuthenticated, isAdmin, isLoading, isRoleLoading, role } = useAuth();
+  const notify = useNotify();
+
+  // Hooks SIEMPRE al inicio (nunca despues de un return condicional)
+  const avisoEnviado = useRef(false);
+  useEffect(() => {
+    if (!isLoading && isAuthenticated && !isAdmin && !avisoEnviado.current) {
+      avisoEnviado.current = true;
+      notify('Esta seccion es solo para administradores.', 'warning');
+    }
+  }, [isLoading, isAuthenticated, isAdmin, notify]);
 
   // Solo espera la PRIMERA carga del rol: si el rol ya se conoce, no se
   // interrumpe la pagina aunque se revalide la sesion (evita desmontar y
@@ -23,6 +35,7 @@ export const RoleRoute = ({ children }) => {
     return <Navigate to="/login" replace />;
   }
 
+  // Regresa al dashboard con aviso previo (evita la redireccion "silenciosa")
   if (!isAdmin) {
     return <Navigate to="/" replace />;
   }

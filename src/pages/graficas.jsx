@@ -1,12 +1,39 @@
 import { Helmet } from 'react-helmet-async';
 import { Box, Container, Typography, CircularProgress, TextField, Alert, Button, Stack } from '@mui/material';
 import { useEffect, useRef, useState } from 'react';
-import { Chart, registerables } from 'chart.js';
+// Registro selectivo: solo lo que usan estas graficas (line/bar/pie),
+// en vez de registerables completo (~40-70 KB menos en el bundle)
+import {
+  Chart,
+  ArcElement,
+  BarController,
+  BarElement,
+  CategoryScale,
+  Legend,
+  LineController,
+  LineElement,
+  LinearScale,
+  PieController,
+  PointElement,
+  Tooltip
+} from 'chart.js';
 import { getDataForAllMegas } from 'src/lib/grafica21megas';
 import { getToday } from 'src/lib/api/endpoints';
 import { useNotify } from 'src/components/notify';
 
-Chart.register(...registerables);
+Chart.register(
+  LineController,
+  BarController,
+  PieController,
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  BarElement,
+  ArcElement,
+  Tooltip,
+  Legend
+);
 
 const GraficasPage = () => {
   const notify = useNotify();
@@ -37,16 +64,21 @@ const GraficasPage = () => {
   const todayRef = useRef(todayServer);
   todayRef.current = todayServer;
   const userPickedRef = useRef(false);
+  // Evita la doble carga inicial (fecha local + fecha del servidor)
+  const initializedRef = useRef(false);
+  // Cuando el auto-refresh cambia la fecha, fuerza consulta nueva (sin caché)
+  const forceFreshRef = useRef(false);
 
   // Today's date string in local time (YYYY-MM-DD)
   const todayString = todayServer;
 
-  // Centralized loader that can be called from effects and handlers
-  const load = async (dateToFetch) => {
+  // Centralized loader that can be called from effects and handlers.
+  // opts.fresh = true salta la caché de 60s (botón "Actualizar ahora" y auto-refresh).
+  const load = async (dateToFetch, opts = {}) => {
     setLoading(true);
     setError(null);
     try {
-      const allData = await getDataForAllMegas(dateToFetch);
+      const allData = await getDataForAllMegas(dateToFetch, opts);
 
       if (!mountedRef.current) return;
 
@@ -171,7 +203,7 @@ const GraficasPage = () => {
       });
     } catch (err) {
       console.error(err);
-      setError('Error al obtener los datos. Revisa la consola para más detalles.');
+      setError('No se pudieron obtener los datos de la API. Intenta de nuevo en unos minutos.');
       if (lineChartRef.current) lineChartRef.current.destroy();
       if (barChartRef.current) barChartRef.current.destroy();
       if (hbarChartRef.current) hbarChartRef.current.destroy();
@@ -202,10 +234,17 @@ const GraficasPage = () => {
   // The main effect below handles initial load and periodic refresh; the duplicated
   // effect here was removed to avoid referencing old variables (canvasRef/chartRef)
 
-  // When user changes selectedDate via UI, fetch immediately
+  // Cambio de fecha por el usuario: carga de inmediato.
+  // Antes de que Server/date resuelva no carga (evita 42 peticiones duplicadas).
   useEffect(() => {
     selectedDateRef.current = selectedDate;
-    load(selectedDate);
+    if (!initializedRef.current) return;
+    if (forceFreshRef.current) {
+      forceFreshRef.current = false;
+      load(selectedDate, { fresh: true });
+    } else {
+      load(selectedDate);
+    }
   }, [selectedDate]);
 
   // Corrige "hoy" con la fecha del servidor apenas disponible (Server/date)
@@ -213,16 +252,24 @@ const GraficasPage = () => {
     let alive = true;
     getToday()
       .then((serverToday) => {
-        if (!alive || !serverToday) return;
-        setTodayServer(serverToday);
-        todayRef.current = serverToday;
-        if (!userPickedRef.current && serverToday !== selectedDateRef.current) {
-          selectedDateRef.current = serverToday;
-          setSelectedDate(serverToday); // recarga via el efecto de selectedDate
+        if (!alive) return;
+        initializedRef.current = true;
+        if (serverToday) {
+          setTodayServer(serverToday);
+          todayRef.current = serverToday;
+          if (!userPickedRef.current && serverToday !== selectedDateRef.current) {
+            selectedDateRef.current = serverToday;
+            setSelectedDate(serverToday); // recarga unica via el efecto de selectedDate
+            return;
+          }
         }
+        load(selectedDateRef.current);
       })
       .catch(() => {
         // sin conexion al Server/date: se conserva la fecha local
+        if (!alive) return;
+        initializedRef.current = true;
+        load(selectedDateRef.current);
       });
     return () => {
       alive = false;
@@ -235,11 +282,12 @@ const GraficasPage = () => {
     const interval = setInterval(() => {
       const today = todayRef.current;
       if (selectedDateRef.current !== today) {
+        // el efecto de selectedDate se encarga de cargar con fresh
+        forceFreshRef.current = true;
         selectedDateRef.current = today;
         setSelectedDate(today);
-        load(today);
       } else {
-        load(today);
+        load(today, { fresh: true });
       }
     }, 1000 * 60 * 5);
 
@@ -268,7 +316,7 @@ const GraficasPage = () => {
               size="small"
             />
 
-            <Button variant="contained" size="small" onClick={() => load(selectedDate)}>
+            <Button variant="contained" size="small" onClick={() => load(selectedDate, { fresh: true })}>
               Actualizar ahora
             </Button>
 
@@ -295,7 +343,7 @@ const GraficasPage = () => {
           )}
 
           <Box>
-            <Typography variant="h6" sx={{ mb: 1 }}>21 MEGAS</Typography>
+            <Typography variant="h6" sx={{ mb: 1 }}>Consumo diario por mega</Typography>
 
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
               <Box sx={{ flex: 1, height: 420 }}>
@@ -306,7 +354,7 @@ const GraficasPage = () => {
             <Box sx={{ display: 'flex', gap: 2, mt: 3, flexWrap: 'wrap' }}>
               <Box sx={{ flex: '1 1 420px' }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <Typography variant="h6" sx={{ mb: 1, flex: 1 }}>Bar Chart (vertical) - Acumulado por Mega</Typography>
+                  <Typography variant="h6" sx={{ mb: 1, flex: 1 }}>Barras (vertical) - Acumulado por mega</Typography>
                   <Button variant="outlined" size="small" onClick={() => exportChartPNG(barChartRef, `bar-vertical-${selectedDate}.png`)}>Exportar PNG</Button>
                 </Box>
                 <Box sx={{ height: 300 }}>
@@ -316,7 +364,7 @@ const GraficasPage = () => {
 
               <Box sx={{ flex: '1 1 420px' }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <Typography variant="h6" sx={{ mb: 1, flex: 1 }}>Bar Chart (horizontal) - Acumulado por Mega</Typography>
+                  <Typography variant="h6" sx={{ mb: 1, flex: 1 }}>Barras (horizontal) - Acumulado por mega</Typography>
                   <Button variant="outlined" size="small" onClick={() => exportChartPNG(hbarChartRef, `bar-horizontal-${selectedDate}.png`)}>Exportar PNG</Button>
                 </Box>
                 <Box sx={{ height: 300 }}>
@@ -327,7 +375,7 @@ const GraficasPage = () => {
 
             <Box sx={{ mt: 3 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <Typography variant="h6" sx={{ mb: 1, flex: 1 }}>Pie Chart - Distribución por Mega</Typography>
+                <Typography variant="h6" sx={{ mb: 1, flex: 1 }}>Pastel - Distribución por mega</Typography>
                 <Button variant="outlined" size="small" onClick={() => exportChartPNG(pieChartRef, `pie-distribucion-${selectedDate}.png`)}>Exportar PNG</Button>
               </Box>
               <Box sx={{ height: 420, mt: 1 }}>

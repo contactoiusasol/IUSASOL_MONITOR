@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { Box, Container, Stack, Typography, Card, Grid, TextField, Button, CircularProgress } from '@mui/material';
 import { fetchProfiles } from 'src/lib/cincominutal';
+import { useNotify } from 'src/components/notify';
 import Pagination from '@mui/material/Pagination';
 import FormControl from '@mui/material/FormControl';
 import InputLabel from '@mui/material/InputLabel';
@@ -9,6 +10,7 @@ import Select from '@mui/material/Select';
 import MenuItem from '@mui/material/MenuItem';
 
 const CincoMinutal = () => {
+  const notify = useNotify();
   const [idCode, setIdCode] = useState('');
   const [date1, setDate1] = useState('');
   const [date2, setDate2] = useState('');
@@ -17,9 +19,12 @@ const CincoMinutal = () => {
   const [profiles, setProfiles] = useState([]);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(100);
+  // Solo muestra el aviso de campos incompletos tras un intento del usuario
+  const [intentado, setIntentado] = useState(false);
 
   const handleSubmit = async (e) => {
     e && e.preventDefault && e.preventDefault();
+    setIntentado(true);
     setLoading(true);
     setError(null);
     setProfiles([]);
@@ -54,7 +59,7 @@ const CincoMinutal = () => {
 
   const handleExportCsv = () => {
     if (!profiles || profiles.length === 0) return;
-    const headers = ['Fecha', 'Charge', 'Genera', 'Differ', 'Channels'];
+    const headers = ['Fecha', 'Consumo', 'Generacion', 'Diferencia', 'Canales'];
     const rows = profiles.map((p) => {
       const channels = p.channels ? `1: ${p.channels[0] || ''} / ${p.channels[1] || ''} / ${p.channels[2] || ''} / ${p.channels[3] || ''}` : '';
       return [p.time || '', p.values?.charge ?? '', p.values?.genera ?? '', p.values?.differ ?? '', channels];
@@ -74,6 +79,7 @@ const CincoMinutal = () => {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
+    notify('CSV exportado correctamente.', 'success');
   };
 
   return (
@@ -137,7 +143,7 @@ const CincoMinutal = () => {
               </form>
 
               {error && <Typography color="error" sx={{ mt: 2 }}>{error}</Typography>}
-              {!isValid && (
+              {intentado && !isValid && (
                 <Typography color="warning.main" sx={{ mt: 1 }}>
                   Por favor completa el ID y ambas fechas. Asegúrate que la primera fecha sea anterior o igual a la segunda.
                 </Typography>
@@ -148,10 +154,10 @@ const CincoMinutal = () => {
                   <thead style={{ background: '#f5f5f5' }}>
                     <tr>
                       <th style={{ padding: 8, fontWeight: 700, borderBottom: '1px solid #e0e0e0' }}>Fecha</th>
-                      <th style={{ padding: 8, fontWeight: 700, borderBottom: '1px solid #e0e0e0' }}>Charge</th>
-                      <th style={{ padding: 8, fontWeight: 700, borderBottom: '1px solid #e0e0e0' }}>Genera</th>
-                      <th style={{ padding: 8, fontWeight: 700, borderBottom: '1px solid #e0e0e0' }}>Differ</th>
-                      <th style={{ padding: 8, fontWeight: 700, borderBottom: '1px solid #e0e0e0' }}>Channels</th>
+                      <th style={{ padding: 8, fontWeight: 700, borderBottom: '1px solid #e0e0e0' }}>Consumo</th>
+                      <th style={{ padding: 8, fontWeight: 700, borderBottom: '1px solid #e0e0e0' }}>Generación</th>
+                      <th style={{ padding: 8, fontWeight: 700, borderBottom: '1px solid #e0e0e0' }}>Diferencia</th>
+                      <th style={{ padding: 8, fontWeight: 700, borderBottom: '1px solid #e0e0e0' }}>Canales</th>
                     </tr>
                   </thead>
                   <tbody id="tabla-datos">

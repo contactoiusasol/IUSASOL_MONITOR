@@ -85,15 +85,26 @@ export const TopNav = () => {
           )}
           <Avatar
             onClick={handleAvatarClick}
-            src="/assets/avatars/usuario.jpg"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleAvatarClick(e);
+              }
+            }}
+            alt={user?.email || 'Menú de usuario'}
+            role="button"
+            tabIndex={0}
+            aria-label="Menú de usuario"
             variant="rounded"
             sx={{
               cursor: 'pointer',
-              '&:hover': {
-                opacity: 0.8
-              }
+              bgcolor: 'primary.main',
+              '&:hover': { opacity: 0.8 },
+              '&:focus-visible': { outline: 2, outlineColor: 'primary.light' }
             }}
-          />
+          >
+            {(user?.email || '?').charAt(0).toUpperCase()}
+          </Avatar>
           <Menu
             anchorEl={anchorEl}
             open={Boolean(anchorEl)}

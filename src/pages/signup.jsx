@@ -11,6 +11,7 @@ import {
   Container,
   FormControl,
   FormHelperText,
+  Link,
   Stack,
   TextField,
   Typography,
@@ -83,7 +84,7 @@ const SignupPage = () => {
   return (
     <>
       <Helmet>
-        <title>Registrarse | Carpatin Dashboard</title>
+        <title>Registrarse | IUSASOL</title>
       </Helmet>
       <Box
         sx={{
@@ -122,7 +123,7 @@ const SignupPage = () => {
                   color="textSecondary"
                   sx={{ mt: 1 }}
                 >
-                  Regístrate para acceder al dashboard
+                  Crea tu cuenta para acceder al sistema
                 </Typography>
               </Box>
 
@@ -210,17 +211,15 @@ const SignupPage = () => {
               <Box sx={{ mt: 3, textAlign: 'center' }}>
                 <Typography variant="body2" color="textSecondary">
                   ¿Ya tienes cuenta?{' '}
-                  <Typography
-                    component="span"
-                    sx={{
-                      color: 'primary.main',
-                      cursor: 'pointer',
-                      fontWeight: 600,
-                    }}
+                  <Link
+                    component="button"
+                    type="button"
+                    underline="hover"
+                    sx={{ color: 'primary.main', fontWeight: 600 }}
                     onClick={() => navigate('/login')}
                   >
                     Inicia sesión aquí
-                  </Typography>
+                  </Link>
                 </Typography>
               </Box>
             </CardContent>

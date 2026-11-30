@@ -34,7 +34,7 @@ const toDateString = (d) =>
  * @returns {Promise<Array<Array>>} un array de profiles por mega. Las megas
  *   que fallen devuelven [] en lugar de tumbar toda la carga.
  */
-export const getDataForAllMegas = async (dateParam) => {
+export const getDataForAllMegas = async (dateParam, opts = {}) => {
   let fechaSeleccionada;
   if (dateParam instanceof Date) {
     fechaSeleccionada = toDateString(dateParam);
@@ -47,7 +47,7 @@ export const getDataForAllMegas = async (dateParam) => {
   }
 
   const settled = await Promise.allSettled(
-    megaIds.map((id) => getFarmMeterProfiles({ id, date: fechaSeleccionada }))
+    megaIds.map((id) => getFarmMeterProfiles({ id, date: fechaSeleccionada }, opts))
   );
 
   return settled.map((s) =>

@@ -1,32 +1,45 @@
+import { lazy, Suspense } from 'react';
 import { Outlet } from 'react-router-dom';
 import { Layout as DashboardLayout } from './layouts/dashboard/layout';
-import IconsPage from './pages/icons';
-import NotFoundPage from './pages/404';
-import TablaPage from './pages/tabla';
-import GraficasPage from './pages/graficas';
-import SettingsPage from './pages/settings';
-import DatabaseIUSASOLPage from './pages/databaseiusasol';
-import ThemePage from './pages/theme';
-import MedidoresPage from './pages/medidores';
-import LoginPage from './pages/login';
-import SignupPage from './pages/signup';
 import { PrivateRoute } from './components/private-route';
 import { RoleRoute } from './components/role-route';
-import PorteoPage from './pages/porteo';
-import CincoMinutalPage from './pages/cincominutal';
-import ContratosPage from './pages/contratos';
-import ReportesPage from './pages/reportes';
-import ListadoSFVPage from './pages/listadoSFV';
-import FacturacionPage from './pages/facturacion';
+import { LoadingScreen } from './components/loading-screen';
+
+// Carga diferida: cada pagina genera su propio chunk en vez de un bundle unico
+const LoginPage = lazy(() => import('./pages/login'));
+const SignupPage = lazy(() => import('./pages/signup'));
+const GraficasPage = lazy(() => import('./pages/graficas'));
+const TablaPage = lazy(() => import('./pages/tabla'));
+const SettingsPage = lazy(() => import('./pages/settings'));
+const DatabaseIUSASOLPage = lazy(() => import('./pages/databaseiusasol'));
+const ThemePage = lazy(() => import('./pages/theme'));
+const MedidoresPage = lazy(() => import('./pages/medidores'));
+const PorteoPage = lazy(() => import('./pages/porteo'));
+const CincoMinutalPage = lazy(() => import('./pages/cincominutal'));
+const ContratosPage = lazy(() => import('./pages/contratos'));
+const ReportesPage = lazy(() => import('./pages/reportes'));
+const ListadoSFVPage = lazy(() => import('./pages/listadoSFV'));
+const FacturacionPage = lazy(() => import('./pages/facturacion'));
+const IconsPage = lazy(() => import('./pages/icons'));
+const NotFoundPage = lazy(() => import('./pages/404'));
+
+// Fallback mientras el chunk de la ruta se descarga
+const PageFallback = () => <LoadingScreen />;
+
+const lazyPage = (Component) => (
+  <Suspense fallback={<PageFallback />}>
+    <Component />
+  </Suspense>
+);
 
 export const routes = [
   {
     path: '/login',
-    element: <LoginPage />
+    element: lazyPage(LoginPage)
   },
   {
     path: '/signup',
-    element: <SignupPage />
+    element: lazyPage(SignupPage)
   },
   {
     element: (
@@ -39,69 +52,76 @@ export const routes = [
     children: [
       {
         index: true,
-        element: <GraficasPage />
+        element: lazyPage(GraficasPage)
       },
       {
         path: 'tabla21m',
-        element: <TablaPage />
+        element: lazyPage(TablaPage)
       },
       {
         path: 'settings',
-        element: <SettingsPage />
+        element: lazyPage(SettingsPage)
       },
       {
         path: 'databaseiusasol',
-        element: <DatabaseIUSASOLPage />
+        element: lazyPage(DatabaseIUSASOLPage)
       },
       {
         path: 'theme',
-        element: <ThemePage />
+        element: lazyPage(ThemePage)
       },
       {
         path: 'cincominutal',
-        element: <CincoMinutalPage />
+        element: lazyPage(CincoMinutalPage)
       },
       {
         path: 'porteo',
-        element: <PorteoPage />
+        element: lazyPage(PorteoPage)
       },
       {
         path: 'reportes',
-        element: <ReportesPage />
+        element: lazyPage(ReportesPage)
       },
       {
         // Solo administradores: la pagina y su archivo datos/listadoSFV.xlsx
         path: 'listadoSFV',
         element: (
           <RoleRoute>
-            <ListadoSFVPage />
+            <Suspense fallback={<PageFallback />}>
+              <ListadoSFVPage />
+            </Suspense>
           </RoleRoute>
         )
       },
       {
         path: 'contratos',
-        element: <ContratosPage />
+        element: lazyPage(ContratosPage)
       },
       {
         path: 'medidores',
-        element: <MedidoresPage />
+        element: lazyPage(MedidoresPage)
+      },
+      {
+        // Alias sin acento: la URL original se conserva por compatibilidad
+        path: 'facturacion',
+        element: lazyPage(FacturacionPage)
       },
       {
         path: 'Facturación',
-        element: <FacturacionPage />
+        element: lazyPage(FacturacionPage)
       },
       {
         path: 'icons',
-        element: <IconsPage />
+        element: lazyPage(IconsPage)
       }
     ]
   },
   {
     path: '404',
-    element: <NotFoundPage />
+    element: lazyPage(NotFoundPage)
   },
   {
     path: '*',
-    element: <NotFoundPage />
+    element: lazyPage(NotFoundPage)
   }
 ];

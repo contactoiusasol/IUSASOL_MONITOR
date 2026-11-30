@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { Box, Container, Stack, Typography, Card, Button, CircularProgress, Alert } from '@mui/material';
+import { TextField, Box, Container, Stack, Typography, Card, Button, CircularProgress, Alert } from '@mui/material';
 import { getDataForAllMegas } from 'src/lib/grafica21megas';
 import { getToday } from 'src/lib/api/endpoints';
 import { useNotify } from 'src/components/notify';
@@ -149,7 +149,6 @@ const Tabla = () => {
     URL.revokeObjectURL(url);
     notify('CSV exportado correctamente', 'success');
   };
-//commentario de prueba
   return (
     <>
       <Helmet>
@@ -169,11 +168,13 @@ const Tabla = () => {
                 <Typography variant="subtitle1" sx={{ fontWeight: 500 }}>
                   Fecha:
                 </Typography>
-                <input
+                <TextField
                   type="date"
+                  label="Fecha"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
-                  style={{ fontSize: '1rem', padding: '6px 12px', borderRadius: 4, border: '1px solid #ccc' }}
+                  size="small"
+                  InputLabelProps={{ shrink: true }}
                 />
                 <Button variant="contained" color="primary" onClick={handleLoad} disabled={loading}>
                   {loading ? <CircularProgress size={20} /> : 'Consultar'}

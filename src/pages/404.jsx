@@ -1,5 +1,6 @@
 import { Helmet } from 'react-helmet-async';
-import { Box, Container, Stack, Typography, Card } from '@mui/material';
+import { Link as RouterLink } from 'react-router-dom';
+import { Box, Button, Container, Stack, Typography, Card } from '@mui/material';
 
 const ErrorPage = () => {
   return (
@@ -19,6 +20,14 @@ const ErrorPage = () => {
                 <Typography variant="body1" color="text.secondary" sx={{ mb: 4 }}>
                   La página que intentas acceder no se encuentra disponible. Por favor, verifica la URL o regresa al inicio.
                 </Typography>
+                <Button
+                  component={RouterLink}
+                  to="/"
+                  variant="contained"
+                  size="large"
+                >
+                  Regresar al inicio
+                </Button>
               </Box>
             </Card>
           </Stack>

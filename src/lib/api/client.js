@@ -58,14 +58,53 @@ client.interceptors.response.use(
 );
 
 /**
+ * Caché en memoria para GET idempotentes: evita repetir la misma petición
+ * (p. ej. la doble carga de las 21 megas al montar la página).
+ * Clave: path+params. Guarda la PROMESA para deduplicar llamadas concurrentes.
+ */
+const cacheGet = new Map();
+const CACHE_MAX = 200;
+
+function limpiarCache() {
+  if (cacheGet.size <= CACHE_MAX) return;
+  // borra las entradas vencidas primero; si no bastan, las más antiguas
+  for (const [k, v] of cacheGet) {
+    if (v.exp <= Date.now()) cacheGet.delete(k);
+  }
+  while (cacheGet.size > CACHE_MAX) {
+    const primera = cacheGet.keys().next().value;
+    cacheGet.delete(primera);
+  }
+}
+
+/**
  * GET a un endpoint de la API vía proxy.
  * @param {string} path - Ruta relativa, p. ej. 'Reports/ISOL/Meters'
  * @param {object} [params] - Query string
- * @param {object} [opts] - { timeout } opcional en ms
+ * @param {object} [opts] - { timeout } en ms, { cacheTtl } en ms para cachear,
+ *   { fresh } para saltarse la caché y forzar consulta nueva
  * @returns {Promise<object>} cuerpo JSON (response.code ya validado)
  */
 export function apiGet(path, params = {}, opts = {}) {
+  const ttl = Number(opts.cacheTtl) || 0;
+  const clave = ttl > 0 ? `${path}?${JSON.stringify(params)}` : null;
+
+  if (clave && !opts.fresh) {
+    const hit = cacheGet.get(clave);
+    if (hit && hit.exp > Date.now()) return hit.promesa;
+  }
+
   const config = { params: { path, ...params } };
   if (opts.timeout != null) config.timeout = opts.timeout;
-  return client.get('proxy.php', config).then((res) => res.data);
+
+  const promesa = client.get('proxy.php', config).then((res) => res.data);
+
+  if (clave) {
+    cacheGet.set(clave, { exp: Date.now() + ttl, promesa });
+    limpiarCache();
+    // no dejar en caché un fallo (permitir reintento inmediato)
+    promesa.catch(() => cacheGet.delete(clave));
+  }
+
+  return promesa;
 }
