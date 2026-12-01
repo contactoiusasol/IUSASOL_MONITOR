@@ -7,6 +7,7 @@ import AvTimer from '@mui/icons-material/AvTimer';
 import AutoGraph from '@mui/icons-material/AutoGraph';
 import Addchart from '@mui/icons-material/Addchart';
 import ReceiptIcon from '@mui/icons-material/Receipt';
+import TrendingUpIcon from '@mui/icons-material/TrendingUp';
 import { SvgIcon } from '@mui/material';
 
 export const items = [
@@ -18,6 +19,15 @@ export const items = [
       </SvgIcon>
     ),
     label: 'Gráficas'
+  },
+  {
+    href: '/resumen',
+    icon: (
+      <SvgIcon>
+        <TrendingUpIcon />
+      </SvgIcon>
+    ),
+    label: 'Resumen'
   },
   {
     href: '/tabla21m',

@@ -9,6 +9,7 @@ import { LoadingScreen } from './components/loading-screen';
 const LoginPage = lazy(() => import('./pages/login'));
 const SignupPage = lazy(() => import('./pages/signup'));
 const GraficasPage = lazy(() => import('./pages/graficas'));
+const ResumenPage = lazy(() => import('./pages/resumen'));
 const TablaPage = lazy(() => import('./pages/tabla'));
 const SettingsPage = lazy(() => import('./pages/settings'));
 const DatabaseIUSASOLPage = lazy(() => import('./pages/databaseiusasol'));
@@ -53,6 +54,10 @@ export const routes = [
       {
         index: true,
         element: lazyPage(GraficasPage)
+      },
+      {
+        path: 'resumen',
+        element: lazyPage(ResumenPage)
       },
       {
         path: 'tabla21m',
