@@ -27,7 +27,3 @@ dist
 # token de la API IUSASOL (vive en public/api/, nunca a git)
 public/api/token.config.php
 public/api/token.cache.json
-
-# alertas por Telegram (credenciales + estado interno del monitor)
-public/api/alertas.config.php
-public/api/estado.alertas.php
