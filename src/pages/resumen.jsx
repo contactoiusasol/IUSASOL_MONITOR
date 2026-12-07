@@ -28,7 +28,8 @@ import {
   totalEnFecha,
   curvaAcumulada,
   shiftDays,
-  cortoFecha
+  cortoFecha,
+  VENTANA_SOLAR_TXT
 } from 'src/lib/resumen';
 import { useNotify } from 'src/components/notify';
 
@@ -51,8 +52,24 @@ const ESTADOS = {
   ok: { label: 'OK', color: 'success' },
   'en-cero': { label: 'En cero', color: 'warning' },
   'sin-comunicacion': { label: 'Sin comunicación', color: 'error' },
+  'fuera-horario': { label: 'Fuera de horario', color: 'default' },
   'sin-datos': { label: 'Sin datos', color: 'default' }
 };
+
+// Que significa cada estado del semaforo (se muestra como leyenda)
+const LEYENDA = [
+  { est: 'ok', txt: 'Contesta y acumula energia' },
+  {
+    est: 'sin-comunicacion',
+    txt: `No contesta dentro del horario solar (${VENTANA_SOLAR_TXT})`
+  },
+  { est: 'en-cero', txt: 'Publica lecturas pero acumula 0 MWh' },
+  {
+    est: 'fuera-horario',
+    txt: 'Fuera del horario solar: no hay radiacion, no se alerta'
+  },
+  { est: 'sin-datos', txt: 'La API no devolvio lecturas para esa fecha' }
+];
 
 const hoyLocal = () => {
   const d = new Date();
@@ -103,12 +120,14 @@ const ResumenPage = () => {
   const [anual, setAnual] = useState(null); // totales mensuales GWh
   const [cargandoAyer, setCargandoAyer] = useState(false);
   const [cargandoAnual, setCargandoAnual] = useState(false);
+  const [ultimaAct, setUltimaAct] = useState(null); // hora de la ultima carga
 
   const mountedRef = useRef(true);
   const initializedRef = useRef(false);
   const userPickedRef = useRef(false);
   const selectedDateRef = useRef(selectedDate);
   const todayRef = useRef(todayServer);
+  const ultimaRefrescoRef = useRef(0); // evita refrescos demasiado seguidos
   todayRef.current = todayServer;
   selectedDateRef.current = selectedDate;
 
@@ -153,6 +172,7 @@ const ResumenPage = () => {
       );
       setDia(resumen);
       setDiarios(agregado);
+      setUltimaAct(new Date());
 
       if (resumen.vacio) {
         setAyer(null);
@@ -438,9 +458,15 @@ const ResumenPage = () => {
     load(selectedDate);
   }, [selectedDate]);
 
-  // --- Actualizacion automatica cada 5 minutos ---
+  // --- Actualizacion automatica cada 5 minutos mientras se esta viendo ---
+  // El "ping" al medidor es la lectura de la API: se repite cada 5 min solo
+  // si la pestana esta visible, y al volver a la pestana se refresca al
+  // momento (con 1 min de minimo para no martillear la API).
   useEffect(() => {
-    const interval = setInterval(() => {
+    const refrescar = () => {
+      const ahora = Date.now();
+      if (ahora - ultimaRefrescoRef.current < 60000) return;
+      ultimaRefrescoRef.current = ahora;
       const hoy = todayRef.current;
       if (selectedDateRef.current !== hoy) {
         selectedDateRef.current = hoy;
@@ -448,8 +474,20 @@ const ResumenPage = () => {
       } else {
         load(hoy, { fresh: true });
       }
+    };
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') refrescar();
     }, 1000 * 60 * 5);
-    return () => clearInterval(interval);
+    const alVolver = () => {
+      if (document.visibilityState === 'visible') refrescar();
+    };
+    document.addEventListener('visibilitychange', alVolver);
+    window.addEventListener('focus', alVolver);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', alVolver);
+      window.removeEventListener('focus', alVolver);
+    };
   }, []);
 
   const exportChartPNG = (ref, filename) => {
@@ -476,6 +514,16 @@ const ResumenPage = () => {
     ? dia.porMega.filter((m) => m.estado === 'ok').length
     : 0;
   const alertas = dia ? dia.alertas : [];
+  const fueraHorario = dia
+    ? dia.porMega.filter((m) => m.estado === 'fuera-horario').length
+    : 0;
+  const subActivas = alertas.length
+    ? `Alerta: ${alertas.map((n) => `#${n}`).join(', ')}`
+    : activas === 21
+      ? 'Todas comunicando y generando'
+      : fueraHorario === 21
+        ? `Fuera del horario solar (${VENTANA_SOLAR_TXT})`
+        : 'Sin fallas detectadas';
 
   return (
     <>
@@ -511,6 +559,12 @@ const ResumenPage = () => {
             >
               Actualizar ahora
             </Button>
+            <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+              {ultimaAct
+                ? `Ultima lectura: ${ultimaAct.toLocaleTimeString('es-MX')}`
+                : 'Cargando primera lectura'}
+              {' · revision automatica cada 5 min con la pestana abierta'}
+            </Typography>
             <ToggleButtonGroup
               exclusive
               size="small"
@@ -605,11 +659,7 @@ const ResumenPage = () => {
                   <Kpi
                     titulo="Megas activas"
                     valor={`${activas}/21`}
-                    sub={
-                      alertas.length
-                        ? `Alerta: ${alertas.map((n) => `#${n}`).join(', ')}`
-                        : 'Todas comunicando y generando'
-                    }
+                    sub={subActivas}
                     color={alertas.length ? 'warning.main' : 'success.main'}
                   />
                 </Grid>
@@ -669,7 +719,7 @@ const ResumenPage = () => {
                 <Grid item xs={12} lg={5}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                     <Typography variant="h6" sx={{ mb: 1, flex: 1 }}>
-                      Produccion mensual del anio
+                      Produccion mensual del año(GWh)
                     </Typography>
                     <Button
                       variant="outlined"
@@ -708,10 +758,27 @@ const ResumenPage = () => {
               <Typography variant="h6" sx={{ mb: 0.5 }}>
                 Semaforo de las 21 megas
               </Typography>
-              <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
-                Estado de comunicacion y generacion de cada medidor en la fecha
-                seleccionada.
+              <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1 }}>
+                {`Estado de comunicacion y generacion de cada medidor en la fecha seleccionada. Horario solar ${VENTANA_SOLAR_TXT}: dentro de esa ventana el medidor debe contestar (se revisa cada 5 minutos); fuera de ella no se alerta.`}
               </Typography>
+              <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mb: 2 }}>
+                {LEYENDA.map((l) => (
+                  <Box
+                    key={l.est}
+                    sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}
+                  >
+                    <Chip
+                      label={ESTADOS[l.est].label}
+                      color={ESTADOS[l.est].color}
+                      size="small"
+                      variant="outlined"
+                    />
+                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                      {l.txt}
+                    </Typography>
+                  </Box>
+                ))}
+              </Box>
               <Grid container spacing={1.5}>
                 {dia.porMega.map((m) => {
                   const est = ESTADOS[m.estado] || ESTADOS['sin-datos'];

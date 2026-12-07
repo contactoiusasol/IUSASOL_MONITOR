@@ -17,6 +17,40 @@ export const PERIODICITY_5MIN = 0;
 export const PERIODICITY_DIAS = 2;
 export const PERIODICITY_MESES = 3;
 
+/**
+ * Horario solar de la planta: 06:00 a 19:30.
+ *
+ * Fuera de ese intervalo no hay radiacion aprovechable, asi que un medidor
+ * en cero NO es una falla (de noche todos reportan 0). Dentro de la ventana
+ * si se exige que el medidor conteste.
+ */
+export const HORA_INICIO_SOLAR = 6 * 60; // 06:00
+export const HORA_FIN_SOLAR = 19 * 60 + 30; // 19:30
+export const VENTANA_SOLAR_TXT = '06:00 a 19:30';
+
+/** ¿El minuto del dia (0..1439) cae dentro del horario solar? */
+export const enVentanaSolar = (minuto) =>
+  minuto >= HORA_INICIO_SOLAR && minuto <= HORA_FIN_SOLAR;
+
+/**
+ * Rezago maximo permitido (minutos) entre la ULTIMA generacion de la planta
+ * y la de cada mega, segun cuanta potencia esta entregando la planta ahora:
+ *
+ *  - >= 25% del maximo del dia -> la planta genera a fondo: el medidor debe
+ *    contestar y se perdona poco (15 min = 3 intervalos de 5 min).
+ *  - >= 2% -> algo genera (nubes, atardecer): se tolera mas (45 min).
+ *  - menos -> la planta ya no genera: se tolera el desfase natural con el
+ *    que cada medidor dejo de ver sol al atardecer (90 min).
+ *
+ * Sin esto, la ultima mega en apagarse se quedaba en verde y todas las
+ * demas salian en rojo cada noche.
+ */
+const UMBRAL_PLANTA_VIVA = 0.25;
+const UMBRAL_PLANTA_BAJA = 0.02;
+const REZAGO_ESTRICTO = 15;
+const REZAGO_MEDIO = 45;
+const REZAGO_AMPLIO = 90;
+
 const pad = (n) => String(n).padStart(2, '0');
 
 /** Date -> 'YYYY-MM-DD' */
@@ -201,6 +235,7 @@ export const resumirDia = (allProfiles, fecha, opts = {}) => {
     let puntos = 0;
     let ultimo = null; // ultimo intervalo publicado (aunque este en 0)
     let ultimoConDatos = null; // ultimo intervalo con lectura > 0
+    let ultimoConDatosMin = null; // lo mismo, en minutos del dia
     (profiles || []).forEach((p) => {
       const v = parseFloat(p.channels && p.channels[0]) || 0;
       kwh += v;
@@ -211,6 +246,7 @@ export const resumirDia = (allProfiles, fecha, opts = {}) => {
           if (ultimo === null || t > ultimo) ultimo = t;
           if (v > 0 && (ultimoConDatos === null || t > ultimoConDatos)) {
             ultimoConDatos = t;
+            ultimoConDatosMin = minutosDelDia(p.time, fecha);
           }
         }
         porTiempo.set(p.time, (porTiempo.get(p.time) || 0) + v);
@@ -222,6 +258,7 @@ export const resumirDia = (allProfiles, fecha, opts = {}) => {
       puntos,
       ultimo,
       ultimoConDatos,
+      ultimoConDatosMin,
       estado: 'ok'
     };
   });
@@ -276,33 +313,73 @@ export const resumirDia = (allProfiles, fecha, opts = {}) => {
   const horaCorte = `${pad(hh)}:${pad(corte % 60)}`;
 
   // ---- Estados por mega ----
-  const conDatos = porMega.filter((m) => m.ultimoConDatos);
-  const maxUltimo = conDatos.length
-    ? Math.max.apply(null, conDatos.map((m) => m.ultimoConDatos))
+  // La planta "genera ahora" si en los ultimos 15 min entrega cerca de su
+  // maximo del dia. Asi se distingue "es de noche / atardece" (se tolera el
+  // desfase natural con el que cada medidor dejo de ver sol) de "la planta
+  // esta a pleno" (el medidor que no contesta es una falla real).
+  const curvaPlanta = tiemposDia
+    .map((t) => ({ min: minutosDelDia(t, fecha), v: porTiempo.get(t) || 0 }))
+    .filter((x) => x.min <= corte);
+  let picoPlanta = 0;
+  curvaPlanta.forEach((x) => {
+    if (x.v > picoPlanta) picoPlanta = x.v;
+  });
+  const recientes = curvaPlanta.filter((x) => x.min > corte - 15);
+  const potenciaReciente = recientes.length
+    ? recientes.reduce((s, x) => s + x.v, 0) / recientes.length
+    : 0;
+  const razon = picoPlanta > 0 ? potenciaReciente / picoPlanta : 0;
+  const rezagoPermitido =
+    razon >= UMBRAL_PLANTA_VIVA
+      ? REZAGO_ESTRICTO
+      : razon >= UMBRAL_PLANTA_BAJA
+        ? REZAGO_MEDIO
+        : REZAGO_AMPLIO;
+
+  const conDatos = porMega.filter((m) => m.ultimoConDatosMin !== null);
+  const hayLecturas = conDatos.length > 0;
+  const minPlanta = hayLecturas
+    ? Math.max.apply(null, conDatos.map((m) => m.ultimoConDatosMin))
     : null;
-  // Si NINGUN mega tiene lectura (de noche, o dia sin publicar) no hay base
-  // para hablar de perdida de comunicacion: no se alerta.
-  const hayLecturas = maxUltimo !== null;
-  const diaCompleto = hoy ? fecha < hoy : false;
+  const diaPasado = !!(hoy && fecha < hoy);
+  // Dentro del horario solar se exige comunicacion; fuera de el no hay
+  // radiacion y un 0 no es una falla. Un dia ya cerrado se evalua completo.
+  const exigirSolar = diaPasado || enVentanaSolar(corte);
+  // Hasta las 07:30 sigue amaneciendo: los medidores se prenden en un
+  // orden distinto y un 0 a esa hora no es una falla (evita la avalancha
+  // de rojos de cada amanecer).
+  const GRACIA_AMANECER = 7 * 60 + 30;
+  const diaArrancado = diaPasado || corte >= GRACIA_AMANECER;
+
   const alertas = [];
   porMega.forEach((m) => {
     if (m.puntos === 0) {
       m.estado = 'sin-datos';
-    } else if (hayLecturas && !m.ultimoConDatos) {
-      // Los demas tienen lecturas y esta mega ninguna
+    } else if (m.mwh <= 0 && hayLecturas && diaArrancado) {
+      // La planta genero y esta mega acumula 0: no llego nada de ella
       m.estado = 'sin-comunicacion';
-    } else if (
-      hayLecturas &&
-      m.ultimoConDatos &&
-      maxUltimo - m.ultimoConDatos > 10 * 60 * 1000
-    ) {
-      m.estado = 'sin-comunicacion';
-    } else if (m.mwh <= 0 && (hayLecturas || diaCompleto)) {
+    } else if (!exigirSolar) {
+      // De noche / madrugada: sin radiacion no se alerta
+      m.estado = 'fuera-horario';
+    } else if (m.mwh <= 0) {
+      // Aun no genera (amanecer) o nadie genero ese dia
       m.estado = 'en-cero';
+    } else if (
+      minPlanta !== null &&
+      minPlanta - m.ultimoConDatosMin > rezagoPermitido
+    ) {
+      // Rezago contra la ultima generacion de la planta: no contesta
+      m.estado = 'sin-comunicacion';
     } else {
       m.estado = 'ok';
     }
-    if (m.estado !== 'ok') alertas.push(m.n);
+    if (
+      m.estado === 'sin-comunicacion' ||
+      (m.estado === 'en-cero' && diaArrancado) ||
+      (m.estado === 'sin-datos' && (hayLecturas || diaPasado))
+    ) {
+      alertas.push(m.n);
+    }
   });
 
   return {
