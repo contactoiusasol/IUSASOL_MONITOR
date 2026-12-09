@@ -82,7 +82,17 @@ const GraficasPage = () => {
 
       if (!mountedRef.current) return;
 
-      if (!allData || allData.length === 0) {
+      // La mega con MAS datos es la que manda para las etiquetas del eje X.
+      // Si se toma la primera (allData[0]) y esa mega está sin comunicación
+      // (sin perfiles), las etiquetas quedan vacías y Chart.js no dibuja
+      // NINGUNA de las 21 líneas, aunque las demás megas sí tienen datos.
+      const listaMegas = allData || [];
+      let megaFuente = [];
+      for (const perfiles of listaMegas) {
+        if (perfiles && perfiles.length > megaFuente.length) megaFuente = perfiles;
+      }
+
+      if (megaFuente.length === 0) {
         setError(`No hay datos para la fecha seleccionada (${dateToFetch}). Puede que la API aún no publique información para ese día.`);
         setLoading(false);
         setLostMegas([]);
@@ -129,7 +139,7 @@ const GraficasPage = () => {
         // persist lost list to state for UI
         setLostMegas(lost);
 
-      const labels = (allData[0] || []).map((p) => p.time);
+      const labels = megaFuente.map((p) => p.time);
       const datasets = allData.map((data, idx) => ({
         label: `Mega${idx + 1}`,
         data: (data || []).map((p) => parseFloat(p.channels && p.channels[0]) || 0),
